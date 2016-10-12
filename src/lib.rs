@@ -7,6 +7,7 @@ extern crate cassowary;
 
 mod buffer;
 mod util;
+pub mod symbols;
 pub mod terminal;
 pub mod widgets;
 pub mod style;

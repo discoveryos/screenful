@@ -1,5 +1,5 @@
-use tui::layout::Alignment;
-use tui::{
+use screenful::layout::Alignment;
+use screenful::{
     backend::TestBackend,
     buffer::Buffer,
     layout::Rect,

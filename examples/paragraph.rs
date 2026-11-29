@@ -8,7 +8,7 @@ use std::{
     io,
     time::{Duration, Instant},
 };
-use tui::{
+use screenful::{
     backend::{Backend, CrosstermBackend},
     layout::{Alignment, Constraint, Direction, Layout},
     style::{Color, Modifier, Style},

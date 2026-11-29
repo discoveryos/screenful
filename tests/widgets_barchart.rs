@@ -1,7 +1,7 @@
-use tui::backend::TestBackend;
-use tui::buffer::Buffer;
-use tui::widgets::{BarChart, Block, Borders};
-use tui::Terminal;
+use screenful::backend::TestBackend;
+use screenful::buffer::Buffer;
+use screenful::widgets::{BarChart, Block, Borders};
+use screenful::Terminal;
 
 #[test]
 fn widgets_barchart_not_full_below_max_value() {

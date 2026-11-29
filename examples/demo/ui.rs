@@ -1,5 +1,5 @@
 use crate::app::App;
-use tui::{
+use screenful::{
     backend::Backend,
     layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},

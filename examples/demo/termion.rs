@@ -6,7 +6,7 @@ use termion::{
     raw::IntoRawMode,
     screen::AlternateScreen,
 };
-use tui::{
+use screenful::{
     backend::{Backend, TermionBackend},
     Terminal,
 };

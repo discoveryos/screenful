@@ -1,4 +1,4 @@
-use tui::{
+use screenful::{
     backend::TestBackend,
     buffer::Buffer,
     style::{Color, Style},

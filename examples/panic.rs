@@ -24,11 +24,11 @@ use crossterm::event::{self, Event, KeyCode};
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode};
 use crossterm::terminal::{EnterAlternateScreen, LeaveAlternateScreen};
 
-use tui::backend::{Backend, CrosstermBackend};
-use tui::layout::Alignment;
-use tui::text::Spans;
-use tui::widgets::{Block, Borders, Paragraph};
-use tui::{Frame, Terminal};
+use screenful::backend::{Backend, CrosstermBackend};
+use screenful::layout::Alignment;
+use screenful::text::Spans;
+use screenful::widgets::{Block, Borders, Paragraph};
+use screenful::{Frame, Terminal};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -127,7 +127,7 @@ fn ui<B: Backend>(f: &mut Frame<B>, app: &App) {
         Spans::from("with the `reset` command"),
         Spans::from(""),
         Spans::from("with the chained panic hook enabled,"),
-        Spans::from("you should see the panic report as you would without tui"),
+        Spans::from("you should see the panic report as you would without screenful"),
         Spans::from(""),
         Spans::from("try first without the panic handler to see the difference"),
     ];

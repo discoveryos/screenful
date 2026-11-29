@@ -1,14 +1,14 @@
-# tui-rs
+# screenful
 
-⚠️ **August 2023: This crate is no longer maintained. See https://github.com/ratatui-org/ratatui for an actively maintained fork.** ⚠️
+> a screenful of UI
 
-[![Build Status](https://github.com/fdehau/tui-rs/workflows/CI/badge.svg)](https://github.com/fdehau/tui-rs/actions?query=workflow%3ACI+)
-[![Crate Status](https://img.shields.io/crates/v/tui.svg)](https://crates.io/crates/tui)
-[![Docs Status](https://docs.rs/tui/badge.svg)](https://docs.rs/crate/tui/)
+[![Build Status](https://github.com/discoveryos/screenful/workflows/CI/badge.svg)](https://github.com/discoveryos/screenful/actions?query=workflow%3ACI+)
+[![Crate Status](https://img.shields.io/crates/v/screenful.svg)](https://crates.io/crates/screenful)
+[![Docs Status](https://docs.rs/screenful/badge.svg)](https://docs.rs/crate/screenful/)
 
 <img src="./assets/demo.gif" alt="Demo cast under Linux Termite with Inconsolata font 12pt">
 
-`tui-rs` is a [Rust](https://www.rust-lang.org) library to build rich terminal
+`screenful` is a [Rust](https://www.rust-lang.org) library to build rich terminal
 user interfaces and dashboards. It is heavily inspired by the `Javascript`
 library [blessed-contrib](https://github.com/yaronn/blessed-contrib) and the
 `Go` library [termui](https://github.com/gizak/termui).
@@ -28,13 +28,11 @@ comes from the terminal emulator than the library itself.
 Moreover, the library does not provide any input handling nor any event system and
 you may rely on the previously cited libraries to achieve such features.
 
-**I'm actively looking for help maintaining this crate. See [this issue](https://github.com/fdehau/tui-rs/issues/654)**
-
 ### Rust version requirements
 
-Since version 0.17.0, `tui` requires **rustc version 1.56.1 or greater**.
+Since version 0.17.0, `screenful` requires **rustc version 1.56.1 or greater**.
 
-### [Documentation](https://docs.rs/tui)
+### [Documentation](https://docs.rs/screenful)
 
 ### Demo
 
@@ -49,8 +47,8 @@ cargo run --example demo --no-default-features --features=termion --release -- -
 
 where `tick-rate` is the UI refresh rate in ms.
 
-The UI code is in [examples/demo/ui.rs](https://github.com/fdehau/tui-rs/blob/v0.19.0/examples/demo/ui.rs) while the
-application state is in [examples/demo/app.rs](https://github.com/fdehau/tui-rs/blob/v0.19.0/examples/demo/app.rs).
+The UI code is in [examples/demo/ui.rs](https://github.com/discoveryos/screenful/blob/master/examples/demo/ui.rs) while the
+application state is in [examples/demo/app.rs](https://github.com/discoveryos/screenful/blob/master/examples/demo/app.rs).
 
 If the user interface contains glyphs that are not displayed correctly by your terminal, you may want to run
 the demo without those symbols:
@@ -63,16 +61,16 @@ cargo run --example demo --release -- --tick-rate 200 --enhanced-graphics false
 
 The library comes with the following list of widgets:
 
-  * [Block](https://github.com/fdehau/tui-rs/blob/v0.19.0/examples/block.rs)
-  * [Gauge](https://github.com/fdehau/tui-rs/blob/v0.19.0/examples/gauge.rs)
-  * [Sparkline](https://github.com/fdehau/tui-rs/blob/v0.19.0/examples/sparkline.rs)
-  * [Chart](https://github.com/fdehau/tui-rs/blob/v0.19.0/examples/chart.rs)
-  * [BarChart](https://github.com/fdehau/tui-rs/blob/v0.19.0/examples/barchart.rs)
-  * [List](https://github.com/fdehau/tui-rs/blob/v0.19.0/examples/list.rs)
-  * [Table](https://github.com/fdehau/tui-rs/blob/v0.19.0/examples/table.rs)
-  * [Paragraph](https://github.com/fdehau/tui-rs/blob/v0.19.0/examples/paragraph.rs)
-  * [Canvas (with line, point cloud, map)](https://github.com/fdehau/tui-rs/blob/v0.19.0/examples/canvas.rs)
-  * [Tabs](https://github.com/fdehau/tui-rs/blob/v0.19.0/examples/tabs.rs)
+  * [Block](https://github.com/discoveryos/screenful/blob/master/examples/block.rs)
+  * [Gauge](https://github.com/discoveryos/screenful/blob/master/examples/gauge.rs)
+  * [Sparkline](https://github.com/discoveryos/screenful/blob/master/examples/sparkline.rs)
+  * [Chart](https://github.com/discoveryos/screenful/blob/master/examples/chart.rs)
+  * [BarChart](https://github.com/discoveryos/screenful/blob/master/examples/barchart.rs)
+  * [List](https://github.com/discoveryos/screenful/blob/master/examples/list.rs)
+  * [Table](https://github.com/discoveryos/screenful/blob/master/examples/table.rs)
+  * [Paragraph](https://github.com/discoveryos/screenful/blob/master/examples/paragraph.rs)
+  * [Canvas (with line, point cloud, map)](https://github.com/discoveryos/screenful/blob/master/examples/canvas.rs)
+  * [Tabs](https://github.com/discoveryos/screenful/blob/master/examples/tabs.rs)
 
 Click on each item to see the source of the example. Run the examples with with 
 cargo (e.g. to run the gauge example `cargo run --example gauge`), and quit by pressing `q`.

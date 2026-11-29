@@ -1,5 +1,5 @@
 use std::error::Error;
-use tui::{
+use screenful::{
     backend::{Backend, TestBackend},
     layout::Rect,
     widgets::Paragraph,

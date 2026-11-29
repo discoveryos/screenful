@@ -4,7 +4,7 @@ use crossterm::{
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use std::{error::Error, io};
-use tui::{
+use screenful::{
     backend::{Backend, CrosstermBackend},
     buffer::Buffer,
     layout::Rect,

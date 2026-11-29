@@ -1,13 +1,11 @@
 [package]
-name = "tui"
+name = "screenful"
 version = "0.19.0"
 authors = ["Florian Dehau <work@fdehau.com>"]
-description = """
-A library to build rich terminal user interfaces or dashboards
-"""
-documentation = "https://docs.rs/tui/0.19.0/tui/"
-keywords = ["tui", "terminal", "dashboard"]
-repository = "https://github.com/fdehau/tui-rs"
+description = "a screenful of UI"
+documentation = "https://docs.rs/screenful/0.19.0/screenful/"
+keywords = ["screenful", "tui", "terminal", "dashboard"]
+repository = "https://github.com/discoveryos/screenful"
 readme = "README.md"
 license = "MIT"
 exclude = ["assets/*", ".github", "Makefile.toml", "CONTRIBUTING.md", "*.log", "tags"]

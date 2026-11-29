@@ -1,5 +1,5 @@
 use std::{error::Error, io};
-use tui::{
+use screenful::{
     backend::{Backend, CrosstermBackend},
     layout::{Alignment, Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},

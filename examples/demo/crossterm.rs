@@ -9,7 +9,7 @@ use std::{
     io,
     time::{Duration, Instant},
 };
-use tui::{
+use screenful::{
     backend::{Backend, CrosstermBackend},
     Terminal,
 };

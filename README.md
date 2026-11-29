@@ -69,8 +69,33 @@ The library comes with the following list of widgets:
   * [Paragraph](https://github.com/discoveryos/screenful/blob/master/examples/paragraph.rs)
   * [Canvas (with line, point cloud, map)](https://github.com/discoveryos/screenful/blob/master/examples/canvas.rs)
   * [Tabs](https://github.com/discoveryos/screenful/blob/master/examples/tabs.rs)
+  * [Flex](https://github.com/discoveryos/screenful/blob/master/examples/flex.rs) — flexbox container (dependency-free)
+  * Ink-inspired components: `Button`, `Link`, `Newline`, `ScrollBox`, `Spacer`
 
-Click on each item to see the source of the example. Run the examples with with 
+### Flexbox layout
+
+`screenful::layout::flex` is a pure-Rust flexbox solver with the same vocabulary
+as Ink's layout adapter: `flex_direction`, `flex_grow`/`flex_shrink`, `gap`,
+`padding`, `margin`, `justify_content`, `align_items`, wrapping and absolute
+positioning. No Yoga or other layout dependency is required.
+
+```rust
+use screenful::layout::flex::{FlexStyle, Justify};
+use screenful::widgets::{Block, Borders, Flex, Widget};
+
+let ui = Flex::row()
+    .style(FlexStyle::default().justify_content(Justify::Center))
+    .child(FlexStyle::default().width(20), |area, buf| {
+        Block::default().borders(Borders::ALL).render(area, buf);
+    })
+    .spacer()
+    .child(FlexStyle::default().width(10), |area, buf| {
+        Block::default().title("Side").borders(Borders::ALL).render(area, buf);
+    });
+```
+
+Run `cargo run --example flex` for a full demo. Click on each item to see the
+source of the example. Run the examples with with 
 cargo (e.g. to run the gauge example `cargo run --example gauge`), and quit by pressing `q`.
 
 You can run all examples by running `cargo make run-examples` (require

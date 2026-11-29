@@ -2,6 +2,10 @@ use std::cell::RefCell;
 use std::cmp::{max, min};
 use std::collections::HashMap;
 
+/// Dependency-free flexbox layout, ported from the `ink/layout` adapter in
+/// `qubrix-code`.
+pub mod flex;
+
 use cassowary::strength::{REQUIRED, WEAK};
 use cassowary::WeightedRelation::*;
 use cassowary::{Constraint as CassowaryConstraint, Expression, Solver, Variable};

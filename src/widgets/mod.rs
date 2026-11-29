@@ -14,13 +14,17 @@
 //! - [`Gauge`]
 //! - [`Sparkline`]
 //! - [`Clear`]
+//! - [`Flex`] (dependency-free flexbox container)
+//! - Ink-inspired components: [`Button`], [`Link`], [`Newline`], [`ScrollBox`], [`Spacer`]
 
 mod barchart;
 mod block;
 pub mod canvas;
 mod chart;
 mod clear;
+mod flex;
 mod gauge;
+mod ink;
 mod list;
 mod paragraph;
 mod reflow;
@@ -32,7 +36,9 @@ pub use self::barchart::BarChart;
 pub use self::block::{Block, BorderType};
 pub use self::chart::{Axis, Chart, Dataset, GraphType};
 pub use self::clear::Clear;
+pub use self::flex::Flex;
 pub use self::gauge::{Gauge, LineGauge};
+pub use self::ink::{Button, Link, Newline, ScrollBox, ScrollBoxState, Spacer};
 pub use self::list::{List, ListItem, ListState};
 pub use self::paragraph::{Paragraph, Wrap};
 pub use self::sparkline::Sparkline;

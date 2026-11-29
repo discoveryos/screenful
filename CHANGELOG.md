@@ -2,7 +2,7 @@
 
 ## To be released
 
-## v0.19.0 - 2022-08-14
+## v0.1.0 - 2022-08-14
 
 ### Features
 
@@ -75,7 +75,7 @@ The signature of `widgets::canvas::Context::print` has thus been updated:
 
 ### Features
 
-* Update `crossterm` to `0.19`.
+* Update `crossterm` to `0.1`.
 * Update `rand` to `0.8`.
 * Add a read-only view of the terminal state after the draw call (#440).
 

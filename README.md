@@ -98,6 +98,38 @@ Run `cargo run --example flex` for a full demo. Click on each item to see the
 source of the example. Run the examples with with 
 cargo (e.g. to run the gauge example `cargo run --example gauge`), and quit by pressing `q`.
 
+### Retained UI and React-style reconciler
+
+`screenful::retained` adds a second render model next to the immediate-mode
+`Frame` API. Implement `Component`, return an `Element` tree, and let
+`Reconciler` diff it against the previous frame:
+
+```rust
+use screenful::layout::Rect;
+use screenful::retained::{Component, ComponentElement, Context, Element,
+                          Reconciler, TextElement};
+
+struct Counter;
+
+impl Component for Counter {
+    fn render(&mut self, ctx: &mut Context) -> Element {
+        let count = ctx.use_state("count", 0usize);
+        count.update(|value| *value += 1);
+        TextElement::new(format!("renders: {}", count.get())).into()
+    }
+}
+
+let mut reconciler = Reconciler::new();
+reconciler.render(ComponentElement::new(Counter).into(), Rect::new(0, 0, 20, 1));
+```
+
+The reconciler matches children by `key` and type, reuses component instances
+(so hooks keep their state across reorders), reports minimal changes through
+`patches()`/`stats()`, commits only changed fibers to a retained buffer, and
+runs `use_effect` callbacks after commit. The simpler `Runtime` type provides
+the same component/state/effect model without keyed diffing. Run
+`cargo run --example retained` for an interactive demo.
+
 You can run all examples by running `cargo make run-examples` (require
 `cargo-make` that can be installed with `cargo install cargo-make`).
 

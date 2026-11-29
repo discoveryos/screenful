@@ -94,3 +94,7 @@ required-features = ["crossterm"]
 [[example]]
 name = "flex"
 required-features = ["crossterm"]
+
+[[example]]
+name = "retained"
+required-features = ["crossterm"]

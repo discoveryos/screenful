@@ -162,6 +162,7 @@
 pub mod backend;
 pub mod buffer;
 pub mod layout;
+pub mod retained;
 pub mod style;
 pub mod symbols;
 pub mod terminal;

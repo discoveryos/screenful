@@ -6,8 +6,6 @@
 [![Crate Status](https://img.shields.io/crates/v/screenful.svg)](https://crates.io/crates/screenful)
 [![Docs Status](https://docs.rs/screenful/badge.svg)](https://docs.rs/crate/screenful/)
 
-<img src="./assets/demo.gif" alt="Demo cast under Linux Termite with Inconsolata font 12pt">
-
 `screenful` is a [Rust](https://www.rust-lang.org) library to build rich terminal
 user interfaces and dashboards. It is heavily inspired by the `Javascript`
 library [blessed-contrib](https://github.com/yaronn/blessed-contrib) and the

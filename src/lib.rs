@@ -1,8 +1,6 @@
 //! [screenful](https://docs.rs/screenful) is a library used to build rich
 //! terminal users interfaces and dashboards. A screenful of UI.
 //!
-//! ![](https://raw.githubusercontent.com/discoveryos/screenful/master/assets/demo.gif)
-//!
 //! # Get started
 //!
 //! ## Adding `screenful` as a dependency

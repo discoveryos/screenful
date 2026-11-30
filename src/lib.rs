@@ -163,6 +163,8 @@ pub mod backend;
 pub mod buffer;
 pub mod layout;
 pub mod retained;
+#[cfg(feature = "crossterm")]
+pub mod runner;
 pub mod style;
 pub mod symbols;
 pub mod terminal;

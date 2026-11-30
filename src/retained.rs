@@ -74,8 +74,10 @@ impl<T> StateHandle<T> {
 pub struct Context {
     size: Rect,
     states: HashMap<String, Box<dyn Any>>,
+    memos: HashMap<String, (u64, Box<dyn Any>)>,
     effect_deps: HashMap<String, u64>,
     effects: Vec<Box<dyn FnOnce()>>,
+    cleanups: HashMap<String, Box<dyn FnOnce()>>,
 }
 
 impl Default for Context {
@@ -83,8 +85,10 @@ impl Default for Context {
         Context {
             size: Rect::default(),
             states: HashMap::new(),
+            memos: HashMap::new(),
             effect_deps: HashMap::new(),
             effects: Vec::new(),
+            cleanups: HashMap::new(),
         }
     }
 }
@@ -115,7 +119,29 @@ impl Context {
         }
     }
 
+    /// Cache a computed value until `deps` changes. The equivalent of React's
+    /// `useMemo`; the previous value is reused (and cloned) on unchanged deps.
+    pub fn use_memo<T, F>(&mut self, key: &str, deps: u64, compute: F) -> T
+    where
+        T: Clone + 'static,
+        F: FnOnce() -> T,
+    {
+        let id = format!("{}::{}", type_name::<T>(), key);
+        if let Some((previous_deps, value)) = self.memos.get(&id) {
+            if *previous_deps == deps {
+                if let Some(value) = value.downcast_ref::<T>() {
+                    return value.clone();
+                }
+            }
+        }
+        let value = compute();
+        self.memos.insert(id, (deps, Box::new(value.clone())));
+        value
+    }
+
     /// Run `effect` after the frame when `deps` differs from the last render.
+    /// Any cleanup registered with [`use_cleanup`](Self::use_cleanup) runs
+    /// before the new effect.
     pub fn use_effect<F>(&mut self, key: &str, deps: u64, effect: F)
     where
         F: FnOnce() + 'static,
@@ -123,13 +149,48 @@ impl Context {
         let changed = self.effect_deps.get(key) != Some(&deps);
         if changed {
             self.effect_deps.insert(key.to_string(), deps);
+            if let Some(cleanup) = self.cleanups.remove(key) {
+                self.effects.push(cleanup);
+            }
             self.effects.push(Box::new(effect));
         }
+    }
+
+    /// Register a cleanup that runs when the fiber unmounts or its effect
+    /// dependencies change.
+    pub fn use_cleanup<F>(&mut self, key: &str, cleanup: F)
+    where
+        F: FnOnce() + 'static,
+    {
+        self.cleanups.insert(key.to_string(), Box::new(cleanup));
     }
 
     fn take_effects(&mut self) -> Vec<Box<dyn FnOnce()>> {
         std::mem::take(&mut self.effects)
     }
+
+    fn take_cleanups(&mut self) -> Vec<Box<dyn FnOnce()>> {
+        self.cleanups.drain().map(|(_, cleanup)| cleanup).collect()
+    }
+}
+
+/// Backend-agnostic input event passed to [`Component::on_event`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Input {
+    Key(char),
+    Escape,
+    Enter,
+    Backspace,
+    Tab,
+    Up,
+    Down,
+    Left,
+    Right,
+    Mouse { x: u16, y: u16, pressed: bool },
+    Resize { width: u16, height: u16 },
+    Tick,
+    /// A custom event, useful for application-specific messages.
+    Custom(String),
 }
 
 /// A declarative component. `render` is called once per reconciled frame.
@@ -138,6 +199,12 @@ impl Context {
 /// instance is only reused when the type and key match.
 pub trait Component: Any {
     fn render(&mut self, ctx: &mut Context) -> Element;
+
+    /// Handle an input event. Return `true` when a redraw is needed. Events
+    /// are dispatched to every mounted component in the reconciler tree.
+    fn on_event(&mut self, _event: &Input) -> bool {
+        false
+    }
 
     /// Concrete type of the component, used for fiber matching.
     fn component_type(&self) -> TypeId {
@@ -152,6 +219,7 @@ pub enum Kind {
     Text,
     Button,
     Raw,
+    Fragment,
     Component(TypeId),
 }
 
@@ -221,7 +289,7 @@ impl HostProps {
                 None,
                 Borders::NONE,
             ),
-            Element::Component(_) => return None,
+            Element::Fragment(_) | Element::Component(_) => return None,
         };
         Some(HostProps {
             role,
@@ -471,6 +539,33 @@ impl From<RawElement> for Element {
     }
 }
 
+/// A transparent group of elements, equivalent to React fragments: its
+/// children are spliced into the parent's child list during reconciliation.
+pub struct FragmentElement {
+    style: FlexStyle,
+    children: Vec<Element>,
+}
+
+impl FragmentElement {
+    pub fn new(children: Vec<Element>) -> Self {
+        FragmentElement {
+            style: FlexStyle::default(),
+            children,
+        }
+    }
+
+    pub fn child(mut self, child: Element) -> Self {
+        self.children.push(child);
+        self
+    }
+}
+
+impl From<FragmentElement> for Element {
+    fn from(value: FragmentElement) -> Self {
+        Element::Fragment(value)
+    }
+}
+
 /// An element that mounts a [`Component`]. The reconciler preserves the
 /// component instance (and therefore its state) when type and key match.
 pub struct ComponentElement {
@@ -516,6 +611,7 @@ pub enum Element {
     Text(TextElement),
     Button(ButtonElement),
     Raw(RawElement),
+    Fragment(FragmentElement),
     Component(ComponentElement),
 }
 
@@ -526,6 +622,7 @@ impl Element {
             Element::Text(e) => e.key.as_deref(),
             Element::Button(e) => e.key.as_deref(),
             Element::Raw(e) => e.key.as_deref(),
+            Element::Fragment(_) => None,
             Element::Component(e) => e.key.as_deref(),
         }
     }
@@ -536,6 +633,7 @@ impl Element {
             Element::Text(_) => Kind::Text,
             Element::Button(_) => Kind::Button,
             Element::Raw(_) => Kind::Raw,
+            Element::Fragment(_) => Kind::Fragment,
             Element::Component(e) => Kind::Component(e.type_id),
         }
     }
@@ -546,6 +644,7 @@ impl Element {
             Element::Text(e) => &e.style,
             Element::Button(e) => &e.style,
             Element::Raw(e) => &e.style,
+            Element::Fragment(e) => &e.style,
             Element::Component(e) => &e.style,
         }
     }
@@ -553,6 +652,7 @@ impl Element {
     pub fn children(&self) -> &[Element] {
         match self {
             Element::Box(e) => &e.children,
+            Element::Fragment(e) => &e.children,
             _ => &[],
         }
     }
@@ -674,7 +774,9 @@ fn apply_element(state: &mut FiberState, element: &mut Element) -> bool {
                     component: e.component.take().expect("component instance"),
                     type_id: e.type_id,
                 },
-                _ => FiberState::Host(props.expect("host props")),
+                Element::Fragment(_) | Element::Box(_) | Element::Text(_) | Element::Button(_) => {
+                    FiberState::Host(props.expect("host props"))
+                }
             };
             true
         }
@@ -706,6 +808,37 @@ fn host_descend_mut(fiber: &mut Fiber) -> Option<&mut Fiber> {
         FiberState::Host(_) | FiberState::Raw { .. } => Some(fiber),
         FiberState::Component { .. } => fiber.children.first_mut().and_then(host_descend_mut),
         FiberState::Empty => None,
+    }
+}
+
+/// Fragments are transparent: splice their children into the parent list so
+/// keys and positions are computed on the visible children only.
+fn flatten_fragments(elements: Vec<Element>) -> Vec<Element> {
+    let mut out = Vec::new();
+    for element in elements {
+        match element {
+            Element::Fragment(fragment) => out.extend(flatten_fragments(fragment.children)),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+/// The reconciler has a single root; a multi-child fragment is wrapped in a
+/// plain box, while a single-child fragment is unwrapped.
+fn normalize_root(root: Element) -> Element {
+    match root {
+        Element::Fragment(fragment) => {
+            let children = flatten_fragments(fragment.children);
+            if children.len() == 1 {
+                children.into_iter().next().unwrap()
+            } else {
+                BoxElement::new(FlexStyle::default())
+                    .children(children)
+                    .into()
+            }
+        }
+        other => other,
     }
 }
 
@@ -768,6 +901,18 @@ impl Widget for ElementWidget<'_> {
 }
 
 fn render_element(element: &Element, area: Rect, buf: &mut Buffer) {
+    if let Element::Fragment(fragment) = element {
+        let mut node = FlexNode::new(fragment.style.clone());
+        for child in &fragment.children {
+            node.push(FlexNode::new(child.style().clone()));
+        }
+        let rects = node.solve(area);
+        for (child, rect) in fragment.children.iter().zip(rects) {
+            render_element(child, rect, buf);
+        }
+        return;
+    }
+
     let mut node = FlexNode::new(element.style().clone());
     if let Element::Box(box_element) = element {
         if box_element.borders != Borders::NONE {
@@ -844,13 +989,8 @@ impl Reconciler {
 
     /// Render one frame of `root` inside `area` and return the diff patches.
     pub fn render(&mut self, root: Element, area: Rect) -> &[Patch] {
-        self.frame += 1;
-        self.stats = ReconcileStats {
-            frame: self.frame,
-            ..ReconcileStats::default()
-        };
-        self.patches.clear();
-        self.area = area;
+        let root = normalize_root(root);
+        self.begin(area);
 
         let mut ids = self.next_id;
         let mut fiber = match self.root.take() {
@@ -862,7 +1002,8 @@ impl Reconciler {
                 self.stats.reused += 1;
                 old
             }
-            Some(old) => {
+            Some(mut old) => {
+                take_cleanups_from(&mut old, &mut self.pending_effects);
                 self.stats.unmounted += 1;
                 self.patches.push(Patch {
                     target: old.id,
@@ -888,24 +1029,50 @@ impl Reconciler {
             &mut self.stats,
             &mut self.patches,
             &mut ids,
+            &mut self.pending_effects,
         );
-
-        if host_descend(&fiber).is_some() {
-            let host = host_descend_mut(&mut fiber).expect("host fiber");
-            layout_host(
-                host,
-                area,
-                &mut self.stats,
-                &mut self.patches,
-            );
-        }
-
-        collect_effects(&mut fiber, &mut self.pending_effects);
-        self.stats.effects = self.pending_effects.len();
-        self.next_id = ids;
-        self.root = Some(fiber);
-        self.commit();
+        self.finish(fiber, area, ids);
         &self.patches
+    }
+
+    /// Re-render the existing component tree without providing a new root
+    /// element. Useful after dispatching an input event: component instances
+    /// keep their identity and state.
+    pub fn render_root(&mut self, area: Rect) -> &[Patch] {
+        self.begin(area);
+        let mut ids = self.next_id;
+        let mut fiber = match self.root.take() {
+            Some(mut root) => {
+                root.mounted = false;
+                root.dirty = false;
+                self.stats.reused += 1;
+                root
+            }
+            None => {
+                let id = next_id(&mut ids);
+                self.stats.mounted += 1;
+                new_fiber(id)
+            }
+        };
+        render_existing(
+            &mut fiber,
+            area,
+            &mut self.stats,
+            &mut self.patches,
+            &mut ids,
+            &mut self.pending_effects,
+        );
+        self.finish(fiber, area, ids);
+        &self.patches
+    }
+
+    /// Dispatch an input event to every mounted component. Returns `true` if
+    /// any component handled it and a redraw is needed.
+    pub fn dispatch(&mut self, event: &Input) -> bool {
+        match self.root.as_mut() {
+            Some(root) => dispatch_to(root, event),
+            None => false,
+        }
     }
 
     /// Draw the retained buffer through any screenful backend. Unchanged
@@ -913,6 +1080,39 @@ impl Reconciler {
     pub fn draw<B: Backend>(&mut self, terminal: &mut Terminal<B>, root: Element) -> io::Result<()> {
         let area = terminal.get_frame().size();
         self.render(root, area);
+        self.present(terminal, area)
+    }
+
+    /// Draw the current tree after `render_root`, without a new root element.
+    pub fn draw_current<B: Backend>(&mut self, terminal: &mut Terminal<B>) -> io::Result<()> {
+        let area = terminal.get_frame().size();
+        self.render_root(area);
+        self.present(terminal, area)
+    }
+
+    fn begin(&mut self, area: Rect) {
+        self.frame += 1;
+        self.stats = ReconcileStats {
+            frame: self.frame,
+            ..ReconcileStats::default()
+        };
+        self.patches.clear();
+        self.area = area;
+    }
+
+    fn finish(&mut self, mut fiber: Fiber, area: Rect, ids: FiberId) {
+        if host_descend(&fiber).is_some() {
+            let host = host_descend_mut(&mut fiber).expect("host fiber");
+            layout_host(host, area, &mut self.stats, &mut self.patches);
+        }
+        collect_effects(&mut fiber, &mut self.pending_effects);
+        self.stats.effects = self.pending_effects.len();
+        self.next_id = ids;
+        self.root = Some(fiber);
+        self.commit();
+    }
+
+    fn present<B: Backend>(&mut self, terminal: &mut Terminal<B>, area: Rect) -> io::Result<()> {
         if !self.patches.is_empty() {
             terminal.draw(|f| {
                 f.render_widget(BufferSnapshot(&self.buffer), area);
@@ -1035,6 +1235,71 @@ fn collect_effects(fiber: &mut Fiber, out: &mut Vec<Box<dyn FnOnce()>>) {
     }
 }
 
+/// Gather cleanups from an entire subtree before it is unmounted.
+fn take_cleanups_from(fiber: &mut Fiber, out: &mut Vec<Box<dyn FnOnce()>>) {
+    out.extend(fiber.context.take_cleanups());
+    for child in &mut fiber.children {
+        take_cleanups_from(child, out);
+    }
+}
+
+/// Re-render a retained tree after component state changed through an input
+/// event. Component fibers keep their instance and reproduce their output;
+/// host fibers keep their element identity and simply re-layout.
+fn render_existing(
+    fiber: &mut Fiber,
+    size: Rect,
+    stats: &mut ReconcileStats,
+    patches: &mut Vec<Patch>,
+    ids: &mut FiberId,
+    effects: &mut Vec<Box<dyn FnOnce()>>,
+) {
+    fiber.mounted = false;
+    fiber.dirty = false;
+
+    if let FiberState::Component { component, .. } = &mut fiber.state {
+        fiber.context.size = size;
+        stats.rendered_components += 1;
+        let output = component.render(&mut fiber.context);
+        let children = match output {
+            Element::Box(mut box_element) => std::mem::take(&mut box_element.children),
+            Element::Fragment(fragment) => fragment.children,
+            other => vec![other],
+        };
+        fiber.children = reconcile_children(
+            std::mem::take(&mut fiber.children),
+            children,
+            size,
+            stats,
+            patches,
+            ids,
+            effects,
+        );
+        return;
+    }
+
+    for child in &mut fiber.children {
+        let host_rect = host_descend(child).map(|host| host.rect);
+        let child_size = match host_rect {
+            Some(rect) if rect.width > 0 && rect.height > 0 => rect,
+            _ => size,
+        };
+        render_existing(child, child_size, stats, patches, ids, effects);
+    }
+}
+
+/// Deliver an input event to every mounted component, depth-first.
+fn dispatch_to(fiber: &mut Fiber, event: &Input) -> bool {
+    let mut handled = false;
+    if let FiberState::Component { component, .. } = &mut fiber.state {
+        handled |= component.on_event(event);
+    }
+    for child in &mut fiber.children {
+        handled |= dispatch_to(child, event);
+    }
+    handled
+}
+
 /// Render one component/host fiber against a new element and reconcile its
 /// children.
 fn render_one(
@@ -1044,6 +1309,7 @@ fn render_one(
     stats: &mut ReconcileStats,
     patches: &mut Vec<Patch>,
     ids: &mut FiberId,
+    effects: &mut Vec<Box<dyn FnOnce()>>,
 ) {
     let mut children = match &mut element {
         Element::Box(box_element) => std::mem::take(&mut box_element.children),
@@ -1082,6 +1348,7 @@ fn render_one(
         stats,
         patches,
         ids,
+        effects,
     );
 }
 
@@ -1094,9 +1361,13 @@ fn reconcile_children(
     stats: &mut ReconcileStats,
     patches: &mut Vec<Patch>,
     ids: &mut FiberId,
+    effects: &mut Vec<Box<dyn FnOnce()>>,
 ) -> Vec<Fiber> {
     let mut old: Vec<Option<Fiber>> = old.into_iter().map(Some).collect();
-    let mut elements: Vec<Option<Element>> = new.into_iter().map(Some).collect();
+    let mut elements: Vec<Option<Element>> = flatten_fragments(new)
+        .into_iter()
+        .map(Some)
+        .collect();
     let mut slots: Vec<Option<Fiber>> = (0..elements.len()).map(|_| None).collect();
     let mut used = vec![false; old.len()];
 
@@ -1178,7 +1449,8 @@ fn reconcile_children(
 
     for index in 0..old.len() {
         if !used[index] {
-            if let Some(fiber) = old[index].take() {
+            if let Some(mut fiber) = old[index].take() {
+                take_cleanups_from(&mut fiber, effects);
                 stats.unmounted += 1;
                 patches.push(Patch {
                     target: fiber.id,
@@ -1210,7 +1482,7 @@ fn reconcile_children(
             }
         };
         fiber.key = element.key().map(ToOwned::to_owned);
-        render_one(&mut fiber, element, size, stats, patches, ids);
+        render_one(&mut fiber, element, size, stats, patches, ids, effects);
         result.push(fiber);
     }
     result
@@ -1557,6 +1829,139 @@ mod tests {
         reconciler.render(BoxElement::new(FlexStyle::default()).into(), area);
         assert_eq!(reconciler.buffer().get(0, 0).symbol, " ");
         assert_eq!(reconciler.stats().unmounted, 1);
+    }
+
+    #[test]
+    fn memo_reuses_a_value_until_dependencies_change() {
+        let mut ctx = Context::default();
+        let calls = Rc::new(RefCell::new(0usize));
+        let compute = |ctx: &mut Context, calls: &Rc<RefCell<usize>>, deps| {
+            let calls = calls.clone();
+            ctx.use_memo("values", deps, move || {
+                *calls.borrow_mut() += 1;
+                vec![deps, 2]
+            })
+        };
+
+        assert_eq!(compute(&mut ctx, &calls, 1), vec![1, 2]);
+        assert_eq!(compute(&mut ctx, &calls, 1), vec![1, 2]);
+        assert_eq!(*calls.borrow(), 1);
+        assert_eq!(compute(&mut ctx, &calls, 2), vec![2, 2]);
+        assert_eq!(*calls.borrow(), 2);
+    }
+
+    #[test]
+    fn effect_cleanup_runs_before_the_next_effect() {
+        let mut ctx = Context::default();
+        let log = Rc::new(RefCell::new(Vec::new()));
+        for (deps, label) in [(1, "first"), (2, "second")] {
+            let effect_log = log.clone();
+            ctx.use_effect("effect", deps, move || {
+                effect_log.borrow_mut().push(format!("effect {}", label));
+            });
+            let cleanup_log = log.clone();
+            ctx.use_cleanup("effect", move || {
+                cleanup_log.borrow_mut().push(format!("cleanup {}", label));
+            });
+            for effect in ctx.take_effects() {
+                effect();
+            }
+        }
+        assert_eq!(
+            *log.borrow(),
+            vec!["effect first", "cleanup first", "effect second"]
+        );
+    }
+
+    #[test]
+    fn unmounting_a_component_runs_its_cleanup() {
+        let log = Rc::new(RefCell::new(Vec::new()));
+        struct WithCleanup(Rc<RefCell<Vec<String>>>);
+        impl Component for WithCleanup {
+            fn render(&mut self, ctx: &mut Context) -> Element {
+                let log = self.0.clone();
+                ctx.use_effect("effect", 0, move || {
+                    log.borrow_mut().push("effect".to_string());
+                });
+                let log = self.0.clone();
+                ctx.use_cleanup("effect", move || {
+                    log.borrow_mut().push("cleanup".to_string());
+                });
+                TextElement::new("cleanup").into()
+            }
+        }
+
+        let mut reconciler = Reconciler::new();
+        let area = Rect::new(0, 0, 20, 1);
+        reconciler.render(
+            ComponentElement::new(WithCleanup(log.clone())).key("a").into(),
+            area,
+        );
+        reconciler.flush_effects();
+        assert_eq!(*log.borrow(), vec!["effect"]);
+
+        reconciler.render(
+            ComponentElement::new(WithCleanup(log.clone())).key("b").into(),
+            area,
+        );
+        reconciler.flush_effects();
+        assert_eq!(*log.borrow(), vec!["effect", "cleanup", "effect"]);
+    }
+
+    #[test]
+    fn fragments_are_spliced_into_their_parent() {
+        let mut reconciler = Reconciler::new();
+        reconciler.render(
+            BoxElement::new(FlexStyle::default())
+                .child(
+                    FragmentElement::new(vec![
+                        TextElement::new("a").into(),
+                        TextElement::new("b").into(),
+                    ])
+                    .into(),
+                )
+                .child(TextElement::new("c").into())
+                .into(),
+            Rect::new(0, 0, 20, 1),
+        );
+        assert_eq!(reconciler.texts(), vec!["a", "b", "c"]);
+        assert_eq!(reconciler.fiber_count(), 4);
+    }
+
+    #[test]
+    fn events_update_retained_components() {
+        let count = Rc::new(RefCell::new(0usize));
+        struct InputCounter(Rc<RefCell<usize>>);
+        impl Component for InputCounter {
+            fn render(&mut self, ctx: &mut Context) -> Element {
+                let renders = ctx.use_state("count", 0usize);
+                renders.set(self.0.borrow().clone());
+                TextElement::new(format!("count {}", renders.get())).into()
+            }
+
+            fn on_event(&mut self, event: &Input) -> bool {
+                if *event == Input::Key('+') {
+                    *self.0.borrow_mut() += 1;
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+
+        let mut reconciler = Reconciler::new();
+        let area = Rect::new(0, 0, 20, 1);
+        reconciler.render(
+            ComponentElement::new(InputCounter(count.clone())).into(),
+            area,
+        );
+        assert_eq!(reconciler.texts(), vec!["count 0"]);
+        assert!(reconciler.dispatch(&Input::Key('+')));
+        assert!(!reconciler.dispatch(&Input::Key('-')));
+        reconciler.render_root(area);
+        assert_eq!(reconciler.texts(), vec!["count 1"]);
+        assert_eq!(reconciler.stats().rendered_components, 1);
+        assert_eq!(reconciler.stats().updated_props, 1);
     }
 
     #[test]

@@ -27,7 +27,7 @@ backend-agnostic `screenful::retained::Input` and request a redraw by returning
 
 ### Rust version requirements
 
-Since version 0.1.0, `screenful` requires **rustc version 1.65.0 or greater**.
+Since version 0.2.0, `screenful` requires **rustc version 1.65.0 or greater**.
 
 ### [Documentation](https://docs.rs/screenful)
 

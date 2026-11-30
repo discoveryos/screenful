@@ -102,3 +102,7 @@ required-features = ["crossterm"]
 [[example]]
 name = "event_runner"
 required-features = ["crossterm"]
+
+[[example]]
+name = "progress_spinner"
+required-features = ["crossterm"]

@@ -169,7 +169,7 @@ Alongside `Button`, `Link`, `Newline`, `ScrollBox`, and `Spacer`, the widget
 module provides `TextInput`, `Select`, `Spinner`, and `Progress`. The stateful
 widgets expose `handle_input` helpers that accept the same `Input` enum used by
 the reconciler, so they work with the event runner without backend-specific
-code.
+code. Run `cargo run --example progress_spinner` for a combined demo.
 
 You can run all examples by running `cargo make run-examples` (require
 `cargo-make` that can be installed with `cargo install cargo-make`).

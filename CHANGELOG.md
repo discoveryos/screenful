@@ -4,6 +4,11 @@ All notable changes to `screenful` are documented here.
 
 ## To be released
 
+### Added
+
+- Runnable `progress_spinner` example showing the progress bar and spinner
+  widgets with the event runner.
+
 ## v0.2.0 - 2026-11-30
 
 ### Added

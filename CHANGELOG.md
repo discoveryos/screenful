@@ -4,6 +4,8 @@ All notable changes to `screenful` are documented here.
 
 ## To be released
 
+## v0.3.0 - 2026-11-30
+
 ### Added
 
 - Runnable `progress_spinner` example showing the progress bar and spinner
@@ -32,7 +34,7 @@ All notable changes to `screenful` are documented here.
 ### Note
 
 A pre-reset artifact was published during the migration before the version was
-reset. Use `0.2.0` or newer; that artifact is not part of this changelog.
+reset. Use `0.3.0` or newer; that artifact is not part of this changelog.
 
 ## v0.1.0 - 2026-11-30
 

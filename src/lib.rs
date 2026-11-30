@@ -7,7 +7,7 @@
 //!
 //! ```toml
 //! [dependencies]
-//! screenful = "0.2"
+//! screenful = "0.3"
 //! crossterm = "0.25"
 //! ```
 //!
@@ -18,7 +18,7 @@
 //! ```toml
 //! [dependencies]
 //! termion = "1.5"
-//! screenful = { version = "0.2", default-features = false, features = ['termion'] }
+//! screenful = { version = "0.3", default-features = false, features = ['termion'] }
 //!
 //! ```
 //!

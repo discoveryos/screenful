@@ -8,7 +8,7 @@ Ink-inspired APIs have been added.
 
 ```diff
 - tui = "..."
-+ screenful = "0.2"
++ screenful = "0.3"
 ```
 
 ```diff
@@ -122,4 +122,4 @@ app.run()?;
 ## Version note
 
 An earlier pre-reset package was published before the version reset. Prefer
-`0.2.0` or newer; the pre-reset artifact is not the current release line.
+`0.3.0` or newer; the pre-reset artifact is not the current release line.

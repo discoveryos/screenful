@@ -536,44 +536,76 @@ impl<'a> FlexNode<'a> {
 
     /// Computes the layout inside `area` and returns the rects of the direct
     /// children, in insertion order.
+    ///
+    /// `area` is the available space for this node, so its own width/height
+    /// styles are resolved against it.
     pub fn solve(&mut self, area: Rect) -> Vec<Rect> {
+        self.solve_with(area, true)
+    }
+
+    /// Lay out a node whose outer rectangle has already been resolved by its
+    /// parent. Unlike [`solve`](Self::solve), this does not re-resolve the
+    /// node's own percentage width/height against `area`.
+    pub fn solve_fixed(&mut self, area: Rect) -> Vec<Rect> {
+        self.solve_with(area, false)
+    }
+
+    fn solve_with(&mut self, area: Rect, apply_self: bool) -> Vec<Rect> {
         let mut result = vec![Rect::default(); self.children.len()];
         if self.children.is_empty() {
-            self.rect = Rect {
-                x: area.x,
-                y: area.y,
-                width: area.width.min(to_u16(resolve_dimension(
+            let width = if apply_self {
+                area.width.min(to_u16(resolve_dimension(
                     self.style.width,
                     area.width as f32,
                     area.width as f32,
-                ))),
-                height: area.height.min(to_u16(resolve_dimension(
+                )))
+            } else {
+                area.width
+            };
+            let height = if apply_self {
+                area.height.min(to_u16(resolve_dimension(
                     self.style.height,
                     area.height as f32,
                     area.height as f32,
-                ))),
+                )))
+            } else {
+                area.height
+            };
+            self.rect = Rect {
+                x: area.x,
+                y: area.y,
+                width,
+                height,
             };
             return result;
         }
 
         let aw = area.width as f32;
         let ah = area.height as f32;
-        let width = resolve_axis(
-            self.style.width,
-            self.style.min_width,
-            self.style.max_width,
-            aw,
-            aw,
-        )
-        .min(aw);
-        let height = resolve_axis(
-            self.style.height,
-            self.style.min_height,
-            self.style.max_height,
-            ah,
-            ah,
-        )
-        .min(ah);
+        let width = if apply_self {
+            resolve_axis(
+                self.style.width,
+                self.style.min_width,
+                self.style.max_width,
+                aw,
+                aw,
+            )
+            .min(aw)
+        } else {
+            aw
+        };
+        let height = if apply_self {
+            resolve_axis(
+                self.style.height,
+                self.style.min_height,
+                self.style.max_height,
+                ah,
+                ah,
+            )
+            .min(ah)
+        } else {
+            ah
+        };
         self.rect = Rect {
             x: area.x,
             y: area.y,
@@ -631,7 +663,7 @@ impl<'a> FlexNode<'a> {
                     height: to_u16(ch),
                 };
                 result[index] = child_rect;
-                child.solve(child_rect);
+                child.solve_fixed(child_rect);
             } else {
                 flow.push(index);
             }
@@ -926,7 +958,7 @@ impl<'a> FlexNode<'a> {
                     }
                 };
                 result[plan.index] = rect;
-                self.children[plan.index].solve(rect);
+                self.children[plan.index].solve_fixed(rect);
                 main_cursor += plan.main + plan.margin_main + between;
             }
             cross_cursor += line_cross_size + cross_gap;
@@ -1031,6 +1063,19 @@ mod tests {
         root.push(FlexNode::new(FlexStyle::default().width("50%").height(2)));
         let rects = root.solve(area(40, 4));
         assert_eq!(rects[0].width, 20);
+    }
+
+    #[test]
+    fn nested_percentage_width_is_resolved_once() {
+        let mut root = FlexNode::new(FlexStyle::default());
+        let mut child = FlexNode::new(FlexStyle::default().width("50%").height(3));
+        child.push(FlexNode::new(FlexStyle::default().flex_grow(1.0)));
+        root.push(child);
+
+        let rects = root.solve(area(40, 4));
+        assert_eq!(rects[0].width, 20);
+        assert_eq!(root.children[0].rect().width, 20);
+        assert_eq!(root.children[0].children[0].rect().width, 20);
     }
 
     #[test]

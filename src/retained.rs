@@ -901,14 +901,22 @@ impl Widget for ElementWidget<'_> {
 }
 
 fn render_element(element: &Element, area: Rect, buf: &mut Buffer) {
+    render_element_with(element, area, buf, true);
+}
+
+fn render_element_with(element: &Element, area: Rect, buf: &mut Buffer, apply_self: bool) {
     if let Element::Fragment(fragment) = element {
         let mut node = FlexNode::new(fragment.style.clone());
         for child in &fragment.children {
             node.push(FlexNode::new(child.style().clone()));
         }
-        let rects = node.solve(area);
+        let rects = if apply_self {
+            node.solve(area)
+        } else {
+            node.solve_fixed(area)
+        };
         for (child, rect) in fragment.children.iter().zip(rects) {
-            render_element(child, rect, buf);
+            render_element_with(child, rect, buf, false);
         }
         return;
     }
@@ -947,9 +955,13 @@ fn render_element(element: &Element, area: Rect, buf: &mut Buffer) {
             render(area, buf);
         }
     }
-    let rects = node.solve(area);
+    let rects = if apply_self {
+        node.solve(area)
+    } else {
+        node.solve_fixed(area)
+    };
     for (child, rect) in element.children().iter().zip(rects) {
-        render_element(child, rect, buf);
+        render_element_with(child, rect, buf, false);
     }
 }
 
@@ -1103,7 +1115,7 @@ impl Reconciler {
     fn finish(&mut self, mut fiber: Fiber, area: Rect, ids: FiberId) {
         if host_descend(&fiber).is_some() {
             let host = host_descend_mut(&mut fiber).expect("host fiber");
-            layout_host(host, area, &mut self.stats, &mut self.patches);
+            layout_host(host, area, true, &mut self.stats, &mut self.patches);
         }
         collect_effects(&mut fiber, &mut self.pending_effects);
         self.stats.effects = self.pending_effects.len();
@@ -1261,8 +1273,10 @@ fn render_existing(
         fiber.context.size = size;
         stats.rendered_components += 1;
         let output = component.render(&mut fiber.context);
+        // Keep a Box as the component's single host child, matching
+        // `render_one`. Only fragments are transparent here; flattening the
+        // Box itself would replace its borders/layout node with its children.
         let children = match output {
-            Element::Box(mut box_element) => std::mem::take(&mut box_element.children),
             Element::Fragment(fragment) => fragment.children,
             other => vec![other],
         };
@@ -1493,6 +1507,7 @@ fn reconcile_children(
 fn layout_host(
     fiber: &mut Fiber,
     area: Rect,
+    apply_self: bool,
     stats: &mut ReconcileStats,
     patches: &mut Vec<Patch>,
 ) {
@@ -1524,10 +1539,14 @@ fn layout_host(
         ));
     }
 
-    let rects = node.solve(area);
+    let rects = if apply_self {
+        node.solve(area)
+    } else {
+        node.solve_fixed(area)
+    };
     for (slot, &index) in child_indices.iter().enumerate() {
         let child = host_descend_mut(&mut fiber.children[index]).expect("host child");
-        layout_host(child, rects[slot], stats, patches);
+        layout_host(child, rects[slot], false, stats, patches);
     }
 
     if fiber.dirty || previous != area {
@@ -1651,6 +1670,35 @@ mod tests {
             },
             _ => panic!("expected box element"),
         }
+    }
+
+    #[test]
+    fn draw_current_keeps_a_box_root_intact() {
+        use crate::backend::TestBackend;
+
+        struct App;
+        impl Component for App {
+            fn render(&mut self, _ctx: &mut Context) -> Element {
+                BoxElement::new(FlexStyle::default())
+                    .title("app")
+                    .borders(Borders::ALL)
+                    .child(TextElement::new("hello").into())
+                    .into()
+            }
+        }
+
+        let mut terminal = Terminal::new(TestBackend::new(20, 5)).unwrap();
+        let mut reconciler = Reconciler::new();
+        reconciler
+            .draw(&mut terminal, ComponentElement::new(App).into())
+            .unwrap();
+        let before = terminal.backend().buffer().get(0, 0).symbol.clone();
+        assert_eq!(before, "┌");
+
+        reconciler.draw_current(&mut terminal).unwrap();
+        let after = terminal.backend().buffer().get(0, 0).symbol.clone();
+        assert_eq!(after, "┌");
+        assert_eq!(terminal.backend().buffer().get(1, 0).symbol, "a");
     }
 
     fn counter(key: &'static str) -> Element {

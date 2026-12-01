@@ -4,6 +4,19 @@ All notable changes to `screenful` are documented here.
 
 ## To be released
 
+## v0.3.1 - 2026-12-01
+
+### Fixed
+
+- `Reconciler::draw_current` now keeps a component's `Box` root as a single
+  host child instead of flattening its children into the component. Retained
+  redraws no longer replace the root box with its first child, so borders,
+  layout, and boxes survive input-driven frames.
+- Nested percentage flex sizes are resolved once by the parent. Previously a
+  child with `width("50%")` (or any percent width/height) re-applied the
+  percentage when its subtree was solved, shrinking it and its descendants.
+  Added `FlexNode::solve_fixed` for already-resolved child rectangles.
+
 ## v0.3.0 - 2026-11-30
 
 ### Added

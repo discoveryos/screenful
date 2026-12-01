@@ -4,6 +4,15 @@ All notable changes to `screenful` are documented here.
 
 ## To be released
 
+## v0.3.2 - 2026-12-01
+
+### Fixed
+
+- `RawElement` render closures are now refreshed on every reconcile and always
+  repainted. This fixes retained-mode UIs that render dynamic state through
+  `RawElement` closures (for example progress bars or spinners driven by shared
+  state).
+
 ## v0.3.1 - 2026-12-01
 
 ### Fixed

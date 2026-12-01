@@ -1,9 +1,9 @@
 [package]
 name = "screenful"
-version = "0.3.1"
+version = "0.3.2"
 authors = ["Florian Dehau <work@fdehau.com>"]
 description = "a screenful of UI"
-documentation = "https://docs.rs/screenful/0.3.1/screenful/"
+documentation = "https://docs.rs/screenful/0.3.2/screenful/"
 keywords = ["screenful", "tui", "terminal", "dashboard"]
 repository = "https://github.com/discoveryos/screenful"
 readme = "README.md"

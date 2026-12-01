@@ -122,4 +122,4 @@ app.run()?;
 ## Version note
 
 An earlier pre-reset package was published before the version reset. Prefer
-`0.3.1` or newer; the pre-reset artifact is not the current release line.
+`0.3.2` or newer; the pre-reset artifact is not the current release line.

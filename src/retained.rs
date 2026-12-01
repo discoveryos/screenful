@@ -780,15 +780,27 @@ fn apply_element(state: &mut FiberState, element: &mut Element) -> bool {
             };
             true
         }
-        FiberState::Host(current) | FiberState::Raw { props: current, .. } => {
-            match props {
-                Some(new) if !current.same_as(&new) => {
-                    *current = new;
-                    true
+        FiberState::Raw { props: current, render } => {
+            if let Some(Element::Raw(new_raw)) = Some(element) {
+                if let Some(new_render) = new_raw.render.take() {
+                    *render = new_render;
                 }
-                _ => false,
             }
+            if let Some(new) = props {
+                if !current.same_as(&new) {
+                    *current = new;
+                }
+            }
+            // Raw closures can capture external state; always repaint.
+            true
         }
+        FiberState::Host(current) => match props {
+            Some(new) if !current.same_as(&new) => {
+                *current = new;
+                true
+            }
+            _ => false,
+        },
         FiberState::Component { .. } => false,
     }
 }
